@@ -1,0 +1,21 @@
+# Usa a versão LTS do Node (v22 em 2026) baseada em Debian (mais estável para Dev Containers)
+FROM node:22-bookworm
+
+# Instala ferramentas básicas do sistema operacional
+# git: essencial para controle de versão
+# procps: necessário para algumas extensões do VS Code monitorarem processos
+RUN apt-get update && apt-get install -y \
+    git \
+    procps \
+    && rm -rf /var/lib/apt/lists/*
+
+# Instala o NestJS CLI globalmente
+# Isso permite que você rode 'nest g resource', 'nest new', etc. direto no terminal
+RUN npm install -g @nestjs/cli
+
+# Define o diretório de trabalho padrão dentro do container
+WORKDIR /workspace
+
+# O usuário 'node' já vem criado na imagem oficial.
+# Vamos mudar para ele para evitar problemas de permissão (arquivos criados como root).
+USER node

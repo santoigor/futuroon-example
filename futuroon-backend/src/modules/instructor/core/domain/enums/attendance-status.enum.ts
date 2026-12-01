@@ -1,0 +1,6 @@
+export enum AttendanceStatus {
+  PRESENTE = 'PRESENTE',
+  AUSENTE = 'AUSENTE',
+  JUSTIFICADO = 'JUSTIFICADO',
+  ABONADO = 'ABONADO',
+}

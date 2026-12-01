@@ -1,0 +1,6 @@
+export enum PedagogicalNoteType {
+  COMPORTAMENTO = 'COMPORTAMENTO',
+  DESEMPENHO = 'DESEMPENHO',
+  GERAL = 'GERAL',
+  ALERTA = 'ALERTA',
+}

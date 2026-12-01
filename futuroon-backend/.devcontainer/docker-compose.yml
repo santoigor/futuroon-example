@@ -1,0 +1,43 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: .devcontainer/Dockerfile.dev
+    volumes:
+      # Monta a pasta do projeto (raiz) para dentro do container em /workspace
+      - ../:/workspace:cached
+    # Mantém o container rodando indefinidamente para você poder conectar o VS Code
+    command: sleep infinity
+    # Conecta na mesma rede do banco
+    networks:
+      - futuron-network
+    # Define variáveis de ambiente básicas para a aplicação (serão sobrescritas pelo .env depois)
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USERNAME=postgres
+      - DB_PASSWORD=postgres
+      - DB_DATABASE=futuron_db
+
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    volumes:
+      # Garante que os dados do banco não sumam quando desligar o container
+      - postgres-data:/var/lib/postgresql/data
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=futuron_db
+    networks:
+      - futuron-network
+
+# Define o volume para persistência do banco
+volumes:
+  postgres-data:
+
+# Define uma rede para os containers conversarem
+networks:
+  futuron-network:

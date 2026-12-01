@@ -1,0 +1,6 @@
+export enum LessonType {
+  TEORICA = 'TEORICA',
+  PRATICA = 'PRATICA',
+  AVALIACAO = 'AVALIACAO',
+  PROJETO = 'PROJETO',
+}

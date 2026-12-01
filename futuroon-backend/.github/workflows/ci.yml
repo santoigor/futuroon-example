@@ -1,0 +1,94 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: ['prod', 'staging', 'dev']
+  pull_request:
+    branches: ['prod', 'staging', 'dev']
+
+jobs:
+  # --- JOB 1: CI (Quality Gate) ---
+  quality-gate:
+    name: 🛡️ Quality Gate (Lint, Security, Test, Build)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout do código
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: 📦 Instalar Dependências
+        run: npm ci
+
+      - name: 🧬 Prisma Generate
+        run: npx prisma generate
+        env:
+          DATABASE_URL: 'postgresql://dummy:dummy@localhost:5432/dummy_db'
+
+      - name: 🧹 Verificar Linting
+        run: npm run lint
+
+      - name: 🔐 Auditoria de Segurança
+        run: npm run security:check
+
+      - name: 🧪 Rodar Testes Unitários
+        run: npm run test
+
+      - name: 🚦 Rodar Testes E2E
+        run: npm run test:e2e
+        env:
+          # Valores descartáveis, válidos apenas dentro deste job de CI.
+          # Os testes e2e sobem a app com o PrismaService mockado, então nada
+          # aqui toca banco ou ambiente real. Nunca reutilize em staging/prod.
+          DATABASE_URL: 'postgresql://dummy:dummy@localhost:5432/dummy_db'
+          JWT_SECRET: 'ci-dummy-jwt-secret-do-not-reuse'
+          JWT_EXPIRES_IN: '15m'
+          JWT_REFRESH_EXPIRES_IN: '7d'
+
+          DEVELOPER_EMAIL_1: 'ci-dummy@example.com'
+          DEVELOPER_DEFAULT_PASSWORD: 'ci-dummy-password-do-not-reuse'
+          NODE_ENV: 'test'
+
+      - name: 🏗️ Verificar Build de Produção
+        run: npm run build
+
+  # --- JOB 2: CD (Deploy para Staging) ---
+  deploy-staging:
+    name: 🚀 Deploy to Render (Staging)
+    needs: quality-gate
+    runs-on: ubuntu-latest
+    # Só roda se o push for na branch staging
+    if: github.ref == 'refs/heads/staging' && github.event_name == 'push'
+
+    steps:
+      - name: 🚀 Trigger Deploy Hook (Staging)
+        run: |
+          if [ -z "${{ secrets.RENDER_DEPLOY_HOOK_URL_STAGING }}" ]; then
+            echo "⚠️ RENDER_DEPLOY_HOOK_URL_STAGING não definida. Deploy pulado."
+          else
+            curl -X POST ${{ secrets.RENDER_DEPLOY_HOOK_URL_STAGING }}
+            echo "✅ Deploy disparado com sucesso para Homologação!"
+          fi
+
+  # --- JOB 3: CD (Deploy para Produção) ---
+  deploy-prod:
+    name: 🚀 Deploy to Render (Production)
+    needs: quality-gate
+    runs-on: ubuntu-latest
+    # Só roda se o push for na branch prod
+    if: github.ref == 'refs/heads/prod' && github.event_name == 'push'
+
+    steps:
+      - name: 🚀 Trigger Deploy Hook (Production)
+        run: |
+          if [ -z "${{ secrets.RENDER_DEPLOY_HOOK_URL_PROD }}" ]; then
+            echo "⚠️ RENDER_DEPLOY_HOOK_URL_PROD não definida. Deploy pulado."
+          else
+            curl -X POST ${{ secrets.RENDER_DEPLOY_HOOK_URL_PROD }}
+            echo "✅ Deploy disparado com sucesso para Produção!"
+          fi

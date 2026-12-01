@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: futuroon-api
+    env: node
+    branch: prod
+    autoDeploy: true
+    healthCheckPath: /health
+    buildCommand: npm ci && npx prisma generate && npm run build
+    startCommand: sh -c 'if [ -n "$DIRECT_URL" ]; then DATABASE_URL="$DIRECT_URL" npx prisma migrate deploy; else npx prisma migrate deploy; fi && node dist/src/main.js'
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        sync: false
+      - key: DIRECT_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: DEVELOPER_EMAIL_1
+        sync: false
+      - key: DEVELOPER_EMAIL_2
+        sync: false
+      - key: DEVELOPER_DEFAULT_PASSWORD
+        sync: false
+      - key: DEVELOPER_EVENTS_MAX
+        value: '300'
+      - key: DEVELOPER_EVENTS_DEFAULT_LIMIT
+        value: '50'
+      - key: JWT_SECRET
+        sync: false
+      - key: JWT_EXPIRES_IN
+        value: 30m
+      - key: JWT_REFRESH_EXPIRES_IN
+        value: 7d
+      - key: API_KEY
+        sync: false
+      - key: API_VERSION
+        sync: false
+      - key: APP_IMAGE
+        sync: false

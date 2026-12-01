@@ -1,0 +1,8 @@
+[build]
+  command = "npm run build"
+  publish = ".next"
+
+# --- BLOQUEIO DA BRANCH MAIN ---
+# Isso faz o Netlify cancelar o seu build automático, deixando o controle com o GitHub Actions.
+[context.main]
+  ignore = "true"

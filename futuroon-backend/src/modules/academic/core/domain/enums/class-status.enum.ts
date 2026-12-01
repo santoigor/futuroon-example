@@ -1,0 +1,6 @@
+export enum ClassStatus {
+  PLANEJADA = 'PLANEJADA',
+  EM_ANDAMENTO = 'EM_ANDAMENTO',
+  CONCLUIDA = 'CONCLUIDA',
+  CANCELADA = 'CANCELADA',
+}

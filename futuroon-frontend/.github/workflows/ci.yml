@@ -1,0 +1,113 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+jobs:
+  quality-gate:
+    name: 🛡️ Quality Gate (Lint, Unit, Build & Snyk Security)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: 📥 Checkout do código
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: 📦 Instalar Dependências
+        run: npm ci
+
+      - name: 🧹 Verificar Linting
+        run: npm run lint
+
+      - name: 🧪 Rodar Testes Unitários
+        run: npm run test
+        env:
+          NODE_ENV: 'test'
+
+      - name: 🏗️ Verificar Build de Produção
+        run: npm run build
+
+      - name: 🔑 Validar existência do SNYK_TOKEN
+        if: env.SNYK_TOKEN == ''
+        run: |
+          echo "::error title=Chave Snyk Ausente::O secret SNYK_TOKEN não foi encontrado nas configurações do repositório."
+          exit 1
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+
+      - name: 📦 Snyk Dependências (SCA)
+        run: npm run security:deps
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+
+      - name: 🔍 Snyk Análise Estática (SAST)
+        run: npm run security:code
+        env:
+          SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+
+  e2e-tests:
+    name: 🚦 E2E Playwright
+    runs-on: ubuntu-latest
+    needs: quality-gate
+
+    steps:
+      - name: 📥 Checkout do código
+        uses: actions/checkout@v4
+
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: 📦 Instalar Dependências
+        run: npm ci
+
+      - name: 🔎 Identificar versão do Playwright
+        id: playwright-version
+        run: echo "version=$(node -p "require('@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: 💾 Cache dos browsers do Playwright
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: 🎭 Instalar browsers do Playwright
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: npm run test:e2e:install
+
+      - name: 🎭 Instalar dependências de sistema do Playwright
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium
+
+      - name: 🚦 Rodar Testes E2E
+        run: npm run test:e2e:ci
+        env:
+          NODE_ENV: 'test'
+
+  deploy-prod:
+    name: 🚀 Deploy to Netlify (Production)
+    needs: [quality-gate, e2e-tests]
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' 
+
+    steps:
+      - name: 🚀 Trigger Netlify Deploy Hook
+        run: |
+          if [ -z "${{ secrets.NETLIFY_DEPLOY_HOOK_URL }}" ]; then
+            echo "⚠️ NETLIFY_DEPLOY_HOOK_URL não definida. Deploy pulado."
+            exit 0
+          else
+            curl -X POST ${{ secrets.NETLIFY_DEPLOY_HOOK_URL }}
+            echo "✅ Deploy disparado com sucesso para o Netlify!"
+          fi
